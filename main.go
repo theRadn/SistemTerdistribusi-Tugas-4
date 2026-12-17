@@ -264,6 +264,7 @@ func node(args []string) {
 				continue
 			}
 
+			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
 			msg.ACKCount++ // ACK the message
 			if earlyACKs, exists := nodeState.PendingACKs[key]; exists {
 				msg.ACKCount += earlyACKs
@@ -273,7 +274,7 @@ func node(args []string) {
 			nodeState.MessageMap[key] = &msg
 			fmt.Printf("Node %d received addition message: %s from Node %d with Clock Counter %d\n", nodeState.ID, msg.Content, msg.Clock.NodeID, msg.Clock.Counter)
 
-			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
+			nodeState.Clock.Counter++
 			err = Send(sock, nodeState.Clock, MessageACK, fmt.Sprintf("%d, %d", msg.Clock.NodeID, msg.Clock.Counter))
 			if err != nil {
 				die("Send: %s", err.Error())
@@ -286,6 +287,7 @@ func node(args []string) {
 				continue
 			}
 
+			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
 			msg.ACKCount++ // ACK the message
 			if earlyACKs, exists := nodeState.PendingACKs[key]; exists {
 				msg.ACKCount += earlyACKs
@@ -295,7 +297,7 @@ func node(args []string) {
 			nodeState.MessageMap[key] = &msg
 			fmt.Printf("Node %d received multiplication message: %s from Node %d with Clock Counter %d\n", nodeState.ID, msg.Content, msg.Clock.NodeID, msg.Clock.Counter)
 
-			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
+			nodeState.Clock.Counter++
 			err = Send(sock, nodeState.Clock, MessageACK, fmt.Sprintf("%d, %d", msg.Clock.NodeID, msg.Clock.Counter))
 			if err != nil {
 				die("Send: %s", err.Error())
@@ -303,6 +305,7 @@ func node(args []string) {
 			drainReadyMessages(&nodeState)
 
 		case MessageACK:
+			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
 			fmt.Printf("Node %d received ACK message: %s\n", nodeState.ID, msg.Content)
 
 			var origNodeID, origCounter int
@@ -318,8 +321,6 @@ func node(args []string) {
 				nodeState.PendingACKs[key]++
 			}
 
-			nodeState.Clock.Counter = max(nodeState.Clock.Counter, msg.Clock.Counter) + 1
-
 		default:
 			fmt.Printf("Node %d received unknown message type: %s\n", nodeState.ID, msg.Type)
 			continue
@@ -328,7 +329,7 @@ func node(args []string) {
 }
 
 func main() {
-	if len(os.Args) >= 2 || len(os.Args) <= 3 {
+	if len(os.Args) >= 2 && len(os.Args) <= 3 {
 		node(os.Args)
 		os.Exit(0)
 	}
