@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.nanomsg.org/mangos/v3"
@@ -158,7 +159,13 @@ func node(args []string) {
 	}
 
 	nodeState.DataReplica = 1000.0
-	nodeState.ID = int(args[1][0] - '0')
+
+	id, err := strconv.Atoi(args[1])
+	if err != nil {
+		die("Invalid node ID: %s", args[1])
+	}
+	nodeState.ID = id
+
 	nodeState.URL = fmt.Sprintf("tcp://127.0.0.1:%d", startPort+nodeState.ID)
 	nodeState.MessageQueue = make(ClockPQ, 0)
 	heap.Init(&nodeState.MessageQueue)
@@ -178,11 +185,20 @@ func node(args []string) {
 	if sock, err = bus.NewSocket(); err != nil {
 		die("bus.NewSocket: %s", err)
 	}
-	if err = sock.Listen(nodeState.URL); err != nil {
-		die("sock.Listen: %s", err.Error())
+	port := startPort + nodeState.ID
+	for {
+		nodeState.URL = fmt.Sprintf("tcp://127.0.0.1:%d", port)
+		if err = sock.Listen(nodeState.URL); err != nil {
+			if strings.Contains(err.Error(), "address already in use") || strings.Contains(err.Error(), "Only one usage of each socket address") {
+				port++
+				continue
+			}
+			die("sock.Listen: %s", err.Error())
+		}
+		break
 	}
 
-	time.Sleep(time.Second) // Wait for all nodes to start listening before dialing.
+	time.Sleep(1 * time.Second) // Wait for all nodes to start listening before dialing.
 	for x := range nodeCount {
 		if x <= nodeState.ID { // Only dial nodes with a higher ID, lower ID nodes will dial this node.
 			continue
@@ -193,7 +209,7 @@ func node(args []string) {
 		}
 	}
 
-	time.Sleep(time.Second) // Wait for all nodes to establish connections before sending messages.
+	time.Sleep(1 * time.Second) // Wait for all nodes to establish connections before sending messages.
 
 	if nodeState.ID == 0 {
 		addition := 100.0
